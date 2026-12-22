@@ -1,0 +1,36 @@
+services:
+  llmgateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: llmgateway:local
+    container_name: llmgateway
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - ./configs:/app/configs:ro
+      - ./runtime:/app/runtime
+    environment:
+      LLMGATEWAY_CONFIG: ${LLMGATEWAY_CONFIG:-configs/gateway_local_mock.yaml}
+      DEEP_API_KEY: ${DEEP_API_KEY:-}
+      QIWEN_API_KEY: ${QIWEN_API_KEY:-}
+      LLMGATEWAY_ADMIN_KEY: ${LLMGATEWAY_ADMIN_KEY:-}
+    command:
+      - serve
+      - --config
+      - ${LLMGATEWAY_CONFIG:-configs/gateway_local_mock.yaml}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "9000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; resp = urllib.request.urlopen('http://127.0.0.1:9000/api/health', timeout=3); sys.exit(0 if 200 <= resp.status < 300 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

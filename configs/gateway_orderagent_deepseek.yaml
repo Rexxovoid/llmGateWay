@@ -1,0 +1,131 @@
+# Production-style OrderAgent gateway configuration with real upstream providers:
+# Primary: DeepSeek OpenAI-compatible API (env: DEEP_API_KEY)
+# Backup:  Alibaba DashScope Qwen OpenAI-compatible API (env: QIWEN_API_KEY)
+# Tier 3:  Emergency mock fallback (disabled by default; enable explicitly for DR drills)
+
+name: llmgateway-orderagent-deepseek
+
+server:
+  host: 127.0.0.1
+  port: 9000
+  request_timeout_seconds: 90.0
+  max_concurrent_requests: 200
+
+auth:
+  require_api_key: false
+  admin_api_key_env: LLMGATEWAY_ADMIN_KEY
+  default_rpm_limit: 600
+  default_tpm_limit: 400000
+  default_daily_budget_usd: 100.0
+  keys:
+    - key_id: orderagent-prod
+      api_key_env: ORDERAGENT_GATEWAY_KEY
+      tenant: orderagent
+      rpm_limit: 1200
+      tpm_limit: 1000000
+      daily_budget_usd: 200.0
+      allowed_models:
+        - orderagent-default
+        - deepseek-chat
+        - deepseek-reasoner
+      is_admin: false
+
+providers:
+  - name: deepseek-primary
+    kind: openai_compatible
+    enabled: true
+    base_url: https://api.deepseek.com
+    chat_path: /v1/chat/completions
+    api_key_env: DEEP_API_KEY
+    default_model: deepseek-chat
+    model_map:
+      orderagent-default: deepseek-chat
+      deepseek-chat: deepseek-chat
+      deepseek-reasoner: deepseek-reasoner
+    priority: 1
+    weight: 100
+    timeout_seconds: 45.0
+    verify_tls: true
+    input_cost_per_1m_usd: 0.27
+    output_cost_per_1m_usd: 1.10
+
+  - name: qwen-backup
+    kind: openai_compatible
+    enabled: true
+    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    chat_path: /chat/completions
+    api_key_env: QIWEN_API_KEY
+    default_model: qwen-plus
+    model_map:
+      orderagent-default: qwen-plus
+      deepseek-chat: qwen-plus
+      qwen-plus: qwen-plus
+    priority: 2
+    weight: 80
+    timeout_seconds: 45.0
+    verify_tls: true
+    input_cost_per_1m_usd: 0.40
+    output_cost_per_1m_usd: 1.20
+
+  - name: emergency-mock
+    kind: mock_echo
+    enabled: false
+    default_model: emergency-fallback
+    model_map:
+      orderagent-default: emergency-fallback
+      deepseek-chat: emergency-fallback
+    priority: 3
+    weight: 10
+    timeout_seconds: 15.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+    mock_latency_ms: 15.0
+    mock_jitter_ms: 5.0
+    mock_ttft_ms: 8.0
+    mock_token_delay_ms: 2.0
+    mock_fault_rate: 0.0
+    mock_rate_limit_rate: 0.0
+
+routing:
+  strategy: priority_failover
+  model_routes:
+    orderagent-default:
+      - deepseek-primary
+      - qwen-backup
+      - emergency-mock
+    deepseek-chat:
+      - deepseek-primary
+      - qwen-backup
+      - emergency-mock
+  max_attempts: 3
+  retry_on_statuses: [429, 500, 502, 503, 504]
+  ewma_alpha: 0.3
+
+circuit_breaker:
+  enabled: true
+  failure_threshold: 3
+  recovery_timeout_seconds: 30.0
+  half_open_max_calls: 2
+  slow_call_threshold_ms: 15000.0
+
+cache:
+  enabled: true
+  exact_ttl_seconds: 300.0
+  max_entries: 4096
+  max_temperature_for_cache: 0.3
+  semantic_enabled: true
+  semantic_threshold: 0.82
+  semantic_ttl_seconds: 180.0
+  cache_streaming: true
+
+guardrails:
+  pii_redaction_enabled: true
+  prompt_injection_mode: tag
+  max_prompt_chars: 64000
+  max_tokens_cap: 4096
+
+observability:
+  sqlite_path: runtime/gateway_orderagent.sqlite3
+  log_dir: runtime/logs
+  prometheus_enabled: true
+  recent_traces_limit: 500
