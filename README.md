@@ -121,6 +121,11 @@ docker compose up --build
   - OrderAgent 侧：596 请求、**0.00% 意外错误率**、49.16 RPS、P95 `151.61 ms`、4/4 SLO 全绿、100% 白盒日志关联、0 跨用户泄漏；
   - llmGateWay 侧：承接 263 次真实 `ChatDeepSeek` 调用、**0 报错**、网关 P50 **`0.58 ms`**、缓存命中率 `66.2%`（174 次精确命中）、完整记录 630,801 Token 与 263 份脱敏追踪日志。
 
+- **Benchmark D1–D3（全真在线 RAGFlow + 真云端 DeepSeek / Qwen 生产链路联调）**：
+  - **D1（全真闭环）**：`OrderAgent` 接入在线 RAGFlow（`rag_mode=remote`）+ `llmGateWay` 接入云端 DeepSeek，91 业务请求 **`0.00%` 意外报错**、4/4 SLO 全绿、100% 白盒拆解真实 RAG 耗时（`binding P50=0.01ms` / `retrieval P50=597.93ms` / `selection P50=609.18ms`）；
+  - **D2（真云端熔断切换）**：手动熔断 `deepseek-primary` 置 `OPEN` 后，`OrderAgent + RAGFlow` 无感切至阿里云 **`qwen3.8-flash`**（`1,561.7ms`, HTTP 200），精准输出状态机澄清问句；
+  - **D3（真云端 DeepSeek 缓存 A/B）**：P50 延迟 `922.78ms → 5.58ms`（**-99.40%**），P95 `-99.30%`，吞吐 `1.92 → 19.30 RPS`（**+907.47%**），命中率 `97.9%`，单请求云端费用下降 **-97.92%**。
+
 ---
 
 ## 目录结构
@@ -153,7 +158,13 @@ llmGateWay/
 
 ---
 
-## 延伸文档
+## 延伸文档与完整团队报表
 
 - [设计思路、测试结果、Bug 复盘与完整使用指南 (`docs/DESIGN_AND_GUIDE.md`)](docs/DESIGN_AND_GUIDE.md)
 - [三项目联动全景综合报表 (`docs/TRILOGY_FINAL_REPORT.md`)](docs/TRILOGY_FINAL_REPORT.md)
+- **专家团队 5 卷分册详细总报表 (`docs/team_report/`)**：
+  - [00 — 团队交付总报表与核心战报 (`00_EXECUTIVE_SUMMARY.md`)](docs/team_report/00_EXECUTIVE_SUMMARY.md)
+  - [01 — 三大项目功能矩阵与架构设计思路 (`01_SYSTEM_ARCHITECTURE_AND_LOGIC.md`)](docs/team_report/01_SYSTEM_ARCHITECTURE_AND_LOGIC.md)
+  - [02 — 6 组全链路实测与在线 RAGFlow/DeepSeek/Qwen 报表 (`02_TRI_PROJECT_LIVE_TEST_REPORT.md`)](docs/team_report/02_TRI_PROJECT_LIVE_TEST_REPORT.md)
+  - [03 — 跨三项目 14 个真实 Bug 狩猎与复盘手册 (`03_BUGS_AND_SOLUTIONS_POSTMORTEM.md`)](docs/team_report/03_BUGS_AND_SOLUTIONS_POSTMORTEM.md)
+  - [04 — 三项目运维手册与现场演示剧本 (`04_OPERATIONS_AND_DEMO_PLAYBOOK.md`)](docs/team_report/04_OPERATIONS_AND_DEMO_PLAYBOOK.md)
