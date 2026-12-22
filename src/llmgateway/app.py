@@ -198,165 +198,22 @@ def _call_with_accepted_kwargs(
     return fn(*pos_args, **filtered)
 
 
-def _construct_from_candidates(
-    module: Any,
-    class_names: tuple[str, ...],
-    candidate_kwargs: dict[str, Any],
-    fallback_pos_args: tuple[Any, ...] = (),
-) -> Any:
-    """Instantiate the first matching class exported by a lazy-imported subsystem module."""
-    for name in class_names:
-        cls = getattr(module, name, None)
-        if cls is None:
-            continue
-        try:
-            return _call_with_accepted_kwargs(cls, **candidate_kwargs)
-        except TypeError:
-            if fallback_pos_args:
-                return cls(*fallback_pos_args)
-            raise
-    raise ImportError(
-        f"Module '{module.__name__}' does not export any of expected symbols: {class_names}"
-    )
-
-
 def build_production_runtime(config: GatewayConfig) -> GatewayRuntime:
-    """Lazily import gateway subsystems and construct a full production GatewayRuntime."""
-    providers_mod = importlib.import_module("llmgateway.providers")
-    resilience_mod = importlib.import_module("llmgateway.resilience")
-    routing_mod = importlib.import_module("llmgateway.routing")
-    cache_mod = importlib.import_module("llmgateway.cache")
-    guardrails_mod = importlib.import_module("llmgateway.guardrails")
-    observability_mod = importlib.import_module("llmgateway.observability")
+    """Construct a full production GatewayRuntime wired to all six gateway subsystems."""
+    from llmgateway.cache import TwoTierCache
+    from llmgateway.guardrails import apply_guardrails
+    from llmgateway.observability import MetricsCollector
+    from llmgateway.providers import ProviderRegistry
+    from llmgateway.resilience import CircuitBreakerRegistry, RateLimiter
+    from llmgateway.routing import ModelRouter
 
-    # 1. Upstream providers
-    providers: dict[str, Any] = {}
-    batch_factory = getattr(providers_mod, "build_providers", None) or getattr(
-        providers_mod, "create_providers", None
-    )
-    if callable(batch_factory):
-        built = batch_factory(config.providers)
-        if isinstance(built, dict):
-            providers = built
-        else:
-            providers = {
-                getattr(p, "name", cfg.name): p
-                for cfg, p in zip(config.providers, built, strict=False)
-            }
-    else:
-        single_factory = getattr(providers_mod, "build_provider", None) or getattr(
-            providers_mod, "create_provider", None
-        )
-        for p_cfg in config.providers:
-            if callable(single_factory):
-                providers[p_cfg.name] = single_factory(p_cfg)
-            elif p_cfg.kind == "mock_echo":
-                providers[p_cfg.name] = providers_mod.MockEchoProvider(p_cfg)
-            else:
-                providers[p_cfg.name] = providers_mod.OpenAICompatibleProvider(p_cfg)
-
-    # 2. Circuit breakers
-    breakers_factory = getattr(resilience_mod, "build_circuit_breakers", None)
-    if callable(breakers_factory):
-        breakers: Any = _call_with_accepted_kwargs(
-            breakers_factory,
-            providers=config.providers,
-            provider_configs=config.providers,
-            config=config.circuit_breaker,
-            gateway_config=config,
-        )
-    else:
-        breaker_cls = resilience_mod.CircuitBreaker
-        breakers = {}
-        for p_cfg in config.providers:
-            breakers[p_cfg.name] = _call_with_accepted_kwargs(
-                breaker_cls,
-                name=p_cfg.name,
-                provider_name=p_cfg.name,
-                config=config.circuit_breaker,
-                enabled=config.circuit_breaker.enabled,
-                failure_threshold=config.circuit_breaker.failure_threshold,
-                recovery_timeout_seconds=config.circuit_breaker.recovery_timeout_seconds,
-                half_open_max_calls=config.circuit_breaker.half_open_max_calls,
-                slow_call_threshold_ms=config.circuit_breaker.slow_call_threshold_ms,
-            )
-
-    # 3. Dual RPM/TPM/budget rate limiter
-    limiter = _construct_from_candidates(
-        resilience_mod,
-        (
-            "RateLimiter",
-            "DualRateLimiter",
-            "TenantRateLimiter",
-            "TokenBucketRateLimiter",
-            "SlidingWindowRateLimiter",
-        ),
-        {
-            "config": config.auth,
-            "auth_config": config.auth,
-            "gateway_config": config,
-        },
-    )
-
-    # 4. Multi-provider router
-    router = _construct_from_candidates(
-        routing_mod,
-        ("ProviderRouter", "GatewayRouter", "Router"),
-        {
-            "providers": config.providers,
-            "provider_configs": config.providers,
-            "routing_config": config.routing,
-            "config": config.routing,
-            "gateway_config": config,
-            "breakers": breakers,
-            "circuit_breakers": breakers,
-        },
-    )
-
-    # 5. Two-tier exact + semantic cache
-    cache = _construct_from_candidates(
-        cache_mod,
-        ("TwoTierCache", "GatewayCache", "ResponseCache", "SemanticCache"),
-        {"config": config.cache, "cache_config": config.cache, "gateway_config": config},
-        fallback_pos_args=(config.cache,),
-    )
-
-    # 6. Guardrails function
-    guardrails_fn = getattr(guardrails_mod, "apply_guardrails", None)
-
-    # 7. Observability & SQLite ledger
-    ledger: Any | None = None
-    if config.observability.sqlite_path:
-        for ledger_cls_name in ("SQLiteLedger", "UsageLedger", "GatewayLedger", "TraceLedger"):
-            ledger_cls = getattr(observability_mod, ledger_cls_name, None)
-            if ledger_cls is not None:
-                ledger = _call_with_accepted_kwargs(
-                    ledger_cls,
-                    db_path=config.observability.sqlite_path,
-                    sqlite_path=config.observability.sqlite_path,
-                    path=config.observability.sqlite_path,
-                    config=config.observability,
-                )
-                break
-
-    metrics = _construct_from_candidates(
-        observability_mod,
-        (
-            "GatewayMetrics",
-            "MetricsCollector",
-            "ObservabilityService",
-            "ObservabilityHub",
-            "TelemetryCollector",
-        ),
-        {
-            "config": config.observability,
-            "observability_config": config.observability,
-            "gateway_config": config,
-            "ledger": ledger,
-            "recent_traces_limit": config.observability.recent_traces_limit,
-            "log_dir": config.observability.log_dir,
-        },
-    )
+    provider_registry = ProviderRegistry(config.providers)
+    providers = {p.config.name: p for p in provider_registry.all()}
+    breakers = CircuitBreakerRegistry(config.providers, config.circuit_breaker)
+    limiter = RateLimiter(config.auth)
+    router = ModelRouter(config.providers, config.routing, breakers)
+    cache = TwoTierCache(config.cache)
+    metrics = MetricsCollector(config.observability)
 
     return GatewayRuntime(
         config=config,
@@ -369,8 +226,8 @@ def build_production_runtime(config: GatewayConfig) -> GatewayRuntime:
         concurrency_sem=asyncio.Semaphore(config.server.max_concurrent_requests),
         key_lookup=build_key_lookup(config),
         admin_secret=resolve_admin_secret(config),
-        guardrails_fn=guardrails_fn,
-        ledger=ledger,
+        guardrails_fn=apply_guardrails,
+        ledger=metrics.ledger,
     )
 
 
@@ -513,7 +370,10 @@ def _get_breaker(breakers: Any, provider_name: str) -> Any | None:
         return breakers.get(provider_name)
     getter = getattr(breakers, "get", None)
     if callable(getter):
-        return getter(provider_name)
+        try:
+            return getter(provider_name)
+        except KeyError:
+            return None
     return None
 
 
@@ -784,13 +644,32 @@ async def _cache_store(
     response: ChatCompletionResponse,
     *,
     enabled: bool,
+    provider: str = "",
+    actual_model: str = "",
 ) -> None:
     if not enabled or cache is None:
         return
     for method_name in ("store", "put", "set"):
         fn = getattr(cache, method_name, None)
         if callable(fn):
-            await _maybe_await(fn(req, response))
+            try:
+                sig = inspect.signature(fn)
+                params = sig.parameters
+            except (TypeError, ValueError):
+                params = {}
+            if "provider" in params or "actual_model" in params:
+                payload = response.model_dump(mode="json")
+                await _maybe_await(
+                    _call_with_accepted_kwargs(
+                        fn,
+                        req,
+                        payload,
+                        provider=provider,
+                        actual_model=actual_model or response.model,
+                    )
+                )
+            else:
+                await _maybe_await(fn(req, response))
             return
 
 
@@ -863,6 +742,10 @@ def _build_provider_snapshot(
         if callable(snap_fn):
             snap = _call_with_accepted_kwargs(
                 snap_fn,
+                kind=cfg.kind,
+                enabled=cfg.enabled,
+                priority=cfg.priority,
+                weight=cfg.weight,
                 provider_config=cfg,
                 config=cfg,
                 ewma_latency_ms=ewma_ms,
@@ -1158,7 +1041,12 @@ def _classify_upstream_error(
             or getattr(exc, "code", None)
             or _default_error_code(mapped_status)
         )
-        msg_raw = getattr(exc, "message", None) or str(exc) or "Upstream provider failed."
+        msg_raw = (
+            getattr(exc, "detail", None)
+            or getattr(exc, "message", None)
+            or str(exc)
+            or "Upstream provider failed."
+        )
         retry_after_raw = getattr(exc, "retry_after", getattr(exc, "retry_after_seconds", None))
         retry_after = float(retry_after_raw) if retry_after_raw is not None else None
         return mapped_status, err_code, _redact_secrets(str(msg_raw)), retryable, retry_after
@@ -1184,7 +1072,11 @@ def _normalize_sse_bytes(chunk: Any) -> bytes:
         return f"data: {chunk}\n\n".encode()
     if isinstance(chunk, dict):
         return f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode()
-    raw = getattr(chunk, "raw", getattr(chunk, "data", None))
+    raw = getattr(
+        chunk,
+        "sse_line",
+        getattr(chunk, "raw", getattr(chunk, "data", None)),
+    )
     if raw is not None:
         return _normalize_sse_bytes(raw)
     return f"data: {chunk}\n\n".encode()
@@ -1695,6 +1587,8 @@ def create_gateway_app(
                             sanitized_req,
                             resp_obj,
                             enabled=cfg.cache.enabled,
+                            provider=provider_name,
+                            actual_model=actual_model,
                         )
                     await _limiter_reconcile(
                         rt.limiter,
@@ -1911,6 +1805,8 @@ def create_gateway_app(
                                     sanitized_req,
                                     cached_obj,
                                     enabled=cfg.cache.enabled,
+                                    provider=_provider_name,
+                                    actual_model=actual_model,
                                 )
                             await _record_call_meta(
                                 rt,
