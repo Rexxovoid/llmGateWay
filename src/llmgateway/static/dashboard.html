@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>llmGateWay — AI Infrastructure Control Console</title>
+  <style>
+    :root {
+      --bg-base: #070b14;
+      --bg-surface: #0f1626;
+      --bg-elevated: #151f33;
+      --bg-hover: #1b2842;
+      --border: #22304c;
+      --border-subtle: #182338;
+      --text-primary: #eef2ff;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #818cf8;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at 15% 0%, #111d36 0%, var(--bg-base) 55%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 20px;
+      background: rgba(15, 22, 38, 0.9);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      margin-bottom: 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-indigo));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #070b14;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .pill.ok {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.12);
+      color: #34d399;
+    }
+    .pill.ok .pill-dot {
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+    }
+
+    .pill.degraded {
+      border-color: rgba(244, 63, 94, 0.45);
+      background: rgba(244, 63, 94, 0.14);
+      color: #fb7185;
+    }
+    .pill.degraded .pill-dot {
+      background: var(--accent-rose);
+      box-shadow: 0 0 8px var(--accent-rose);
+    }
+
+    .pill.strategy {
+      border-color: rgba(129, 140, 248, 0.35);
+      background: rgba(129, 140, 248, 0.12);
+      color: #a5b4fc;
+      font-family: var(--font-mono);
+    }
+
+    .input-admin-key {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 6px 10px;
+      width: 170px;
+      outline: none;
+    }
+    .input-admin-key:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: #33486e;
+    }
+    .btn:active {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-danger {
+      border-color: rgba(244, 63, 94, 0.4);
+      background: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+    }
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: rgba(244, 63, 94, 0.65);
+    }
+    .btn-success {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+    }
+    .btn-success:hover {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(16, 185, 129, 0.65);
+    }
+    .btn-cyan {
+      border-color: rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+    }
+    .btn-cyan:hover {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      display: none;
+      margin-bottom: 16px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      background: rgba(244, 63, 94, 0.12);
+      color: #fecdd3;
+      font-size: 13px;
+    }
+    .alert-banner.visible {
+      display: block;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 1200px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .kpi-value.accent-ok { color: #34d399; }
+    .kpi-value.accent-err { color: #fb7185; }
+    .kpi-value.accent-cyan { color: var(--accent-cyan); }
+    .kpi-value.accent-indigo { color: var(--accent-indigo); }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 20px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    /* Provider Cards */
+    .provider-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .provider-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .provider-card.state-open {
+      border-color: rgba(244, 63, 94, 0.55);
+      box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.15);
+    }
+    .provider-card.state-half_open {
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+    .provider-card.state-closed {
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .provider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .provider-name {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .badge-closed {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .badge-half_open {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    .badge-open {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.5);
+    }
+    .badge-muted {
+      background: rgba(100, 116, 139, 0.2);
+      color: #cbd5e1;
+      border: 1px solid rgba(100, 116, 139, 0.35);
+    }
+    .badge-exact {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .badge-semantic {
+      background: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .badge-bypass {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .badge-status-2xx {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+    }
+    .badge-status-4xx {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+    }
+    .badge-status-5xx {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fb7185;
+    }
+
+    .provider-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .provider-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      background: rgba(7, 11, 20, 0.55);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .pm-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .pm-val {
+      font-size: 13px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    .provider-error {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.1);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      word-break: break-word;
+    }
+
+    .provider-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+    }
+    .provider-actions .btn {
+      flex: 1;
+    }
+
+    /* Cache Bar */
+    .cache-bar-track {
+      height: 14px;
+      border-radius: 999px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      margin-bottom: 14px;
+    }
+
+    .cache-seg {
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+    .cache-seg.exact { background: var(--accent-emerald); }
+    .cache-seg.semantic { background: var(--accent-cyan); }
+    .cache-seg.miss { background: #334155; }
+    .cache-seg.bypass { background: var(--accent-amber); }
+
+    .cache-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .cache-stat-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+    }
+
+    .cache-stat-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .cache-stat-val {
+      font-size: 16px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    thead {
+      background: var(--bg-elevated);
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover {
+      background: rgba(27, 40, 66, 0.45);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .num {
+      text-align: right;
+      font-family: var(--font-mono);
+    }
+
+    .empty-row {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 24px 12px;
+      font-style: italic;
+    }
+
+    /* Toast */
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 999;
+    }
+
+    .toast {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-cyan);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      max-width: 340px;
+    }
+    .toast.err { border-left-color: var(--accent-rose); }
+    .toast.ok { border-left-color: var(--accent-emerald); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">llmGateWay</div>
+          <div class="brand-sub">AI Infrastructure Data &amp; Control Plane</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <span id="status-pill" class="pill ok">
+          <span class="pill-dot"></span>
+          <span id="status-pill-text">CONNECTING</span>
+        </span>
+        <span id="strategy-pill" class="pill strategy">strategy: —</span>
+        <span id="poll-timestamp" class="panel-meta">Updated: —</span>
+        <input id="admin-key-input" class="input-admin-key" type="password" placeholder="Admin Key (optional)" autocomplete="off" aria-label="Optional Admin API Key" />
+        <button id="btn-toggle-poll" class="btn" type="button">Pause 2s</button>
+        <button id="btn-refresh" class="btn btn-cyan" type="button">Refresh</button>
+        <a class="btn" href="/metrics" target="_blank" rel="noopener">Prometheus</a>
+        <a class="btn" href="/api/health" target="_blank" rel="noopener">Health JSON</a>
+      </div>
+    </header>
+
+    <div id="error-banner" class="alert-banner" role="alert"></div>
+
+    <!-- KPI Header Cards -->
+    <section class="kpi-grid" aria-label="Gateway KPIs">
+      <div class="kpi-card">
+        <div class="kpi-label">Gateway Status</div>
+        <div id="kpi-status" class="kpi-value accent-ok">—</div>
+        <div id="kpi-uptime" class="kpi-sub">Uptime: — · Inflight: 0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Requests &amp; Error Rate</div>
+        <div id="kpi-requests" class="kpi-value">0</div>
+        <div id="kpi-error-rate" class="kpi-sub">Errors: 0 (0.00%)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Latency P50 / P95 / P99</div>
+        <div id="kpi-p50-p95" class="kpi-value accent-cyan">0 / 0 ms</div>
+        <div id="kpi-p99" class="kpi-sub">P99: 0.0 ms</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Stream TTFT</div>
+        <div id="kpi-ttft" class="kpi-value accent-indigo">—</div>
+        <div class="kpi-sub">Time to first SSE token</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cache Hit Rate</div>
+        <div id="kpi-cache-rate" class="kpi-value accent-ok">0.0%</div>
+        <div id="kpi-cache-breakdown" class="kpi-sub">Exact: 0 · Sem: 0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Tokens &amp; Cost</div>
+        <div id="kpi-tokens" class="kpi-value">0</div>
+        <div id="kpi-cost" class="kpi-sub">Est. Cost: $0.000000</div>
+      </div>
+    </section>
+
+    <!-- Provider Health & Circuit Breaker Grid -->
+    <section class="panel" aria-label="Provider Health and Circuit Breakers">
+      <div class="panel-header">
+        <div class="panel-title">Provider Health &amp; Circuit Breakers</div>
+        <div id="provider-summary" class="panel-meta">0 / 0 healthy</div>
+      </div>
+      <div id="provider-grid" class="provider-grid"></div>
+    </section>
+
+    <!-- Cache Telemetry Bar -->
+    <section class="panel" aria-label="Two-Tier Cache Telemetry">
+      <div class="panel-header">
+        <div class="panel-title">Two-Tier Cache Telemetry (Exact + Semantic)</div>
+        <button id="btn-clear-cache" class="btn btn-danger" type="button">Clear Cache</button>
+      </div>
+      <div class="cache-bar-track" aria-label="Cache distribution bar">
+        <div id="seg-exact" class="cache-seg exact" style="width: 0%;"></div>
+        <div id="seg-semantic" class="cache-seg semantic" style="width: 0%;"></div>
+        <div id="seg-miss" class="cache-seg miss" style="width: 0%;"></div>
+        <div id="seg-bypass" class="cache-seg bypass" style="width: 0%;"></div>
+      </div>
+      <div class="cache-stats-grid">
+        <div class="cache-stat-item">
+          <div class="cache-stat-label"><span class="swatch" style="background: var(--accent-emerald);"></span>Exact Hits</div>
+          <div id="cs-exact-hits" class="cache-stat-val">0</div>
+        </div>
+        <div class="cache-stat-item">
+          <div class="cache-stat-label"><span class="swatch" style="background: var(--accent-cyan);"></span>Semantic Hits</div>
+          <div id="cs-semantic-hits" class="cache-stat-val">0</div>
+        </div>
+        <div class="cache-stat-item">
+          <div class="cache-stat-label"><span class="swatch" style="background: #334155;"></span>Misses</div>
+          <div id="cs-misses" class="cache-stat-val">0</div>
+        </div>
+        <div class="cache-stat-item">
+          <div class="cache-stat-label"><span class="swatch" style="background: var(--accent-amber);"></span>Bypasses</div>
+          <div id="cs-bypasses" class="cache-stat-val">0</div>
+        </div>
+        <div class="cache-stat-item">
+          <div class="cache-stat-label">Exact Entries</div>
+          <div id="cs-exact-entries" class="cache-stat-val">0</div>
+        </div>
+        <div class="cache-stat-item">
+          <div class="cache-stat-label">Semantic Entries</div>
+          <div id="cs-semantic-entries" class="cache-stat-val">0</div>
+        </div>
+        <div class="cache-stat-item">
+          <div class="cache-stat-label">Evictions</div>
+          <div id="cs-evictions" class="cache-stat-val">0</div>
+        </div>
+        <div class="cache-stat-item">
+          <div class="cache-stat-label">Hit Rate</div>
+          <div id="cs-hit-rate" class="cache-stat-val">0.0%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tenant Cost & Token Ledger Table -->
+    <section class="panel" aria-label="Tenant Cost and Token Ledger">
+      <div class="panel-header">
+        <div class="panel-title">Tenant Cost &amp; Token Ledger</div>
+        <div id="tenant-count" class="panel-meta">0 tenants</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tenant</th>
+              <th class="num">Requests</th>
+              <th class="num">Errors</th>
+              <th class="num">Cache Hits</th>
+              <th class="num">Prompt Tokens</th>
+              <th class="num">Completion Tokens</th>
+              <th class="num">Est. Cost (USD)</th>
+            </tr>
+          </thead>
+          <tbody id="tenant-tbody">
+            <tr><td colspan="7" class="empty-row">No tenant usage recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Recent Traced Requests Table -->
+    <section class="panel" aria-label="Recent Traced Requests">
+      <div class="panel-header">
+        <div class="panel-title">Recent Traced Requests</div>
+        <div id="recent-count" class="panel-meta">0 traces</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Request ID</th>
+              <th>Model</th>
+              <th>Provider</th>
+              <th>Cache</th>
+              <th class="num">Fallbacks</th>
+              <th>Status</th>
+              <th class="num">Latency</th>
+              <th class="num">TTFT</th>
+              <th class="num">Tokens</th>
+              <th class="num">Cost (USD)</th>
+            </tr>
+          </thead>
+          <tbody id="recent-tbody">
+            <tr><td colspan="10" class="empty-row">Waiting for gateway traffic...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const POLL_INTERVAL_MS = 2000;
+      let pollTimer = null;
+      let pollingActive = true;
+      let inFlightFetch = false;
+
+      const adminKeyInput = document.getElementById("admin-key-input");
+      const btnTogglePoll = document.getElementById("btn-toggle-poll");
+      const btnRefresh = document.getElementById("btn-refresh");
+      const btnClearCache = document.getElementById("btn-clear-cache");
+      const errorBanner = document.getElementById("error-banner");
+      const toastStack = document.getElementById("toast-stack");
+
+      function getAdminHeaders() {
+        const headers = { "Accept": "application/json" };
+        const key = (adminKeyInput.value || "").trim();
+        if (key) {
+          headers["X-Admin-Key"] = key;
+        }
+        return headers;
+      }
+
+      function showToast(message, kind) {
+        const toast = document.createElement("div");
+        toast.className = "toast" + (kind ? " " + kind : "");
+        toast.textContent = message;
+        toastStack.appendChild(toast);
+        window.setTimeout(function () {
+          if (toast.parentNode) {
+            toast.parentNode.removeChild(toast);
+          }
+        }, 3200);
+      }
+
+      function setBanner(msg) {
+        if (!msg) {
+          errorBanner.classList.remove("visible");
+          errorBanner.textContent = "";
+          return;
+        }
+        errorBanner.textContent = msg;
+        errorBanner.classList.add("visible");
+      }
+
+      function fmtNum(val) {
+        return Number(val || 0).toLocaleString("en-US");
+      }
+
+      function fmtMs(val) {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) {
+          return "—";
+        }
+        return Number(val).toFixed(1) + " ms";
+      }
+
+      function fmtCost(val) {
+        const n = Number(val || 0);
+        if (n === 0) return "$0.000000";
+        if (n < 0.01) return "$" + n.toFixed(6);
+        return "$" + n.toFixed(4);
+      }
+
+      function fmtUptime(sec) {
+        const s = Math.max(0, Math.floor(Number(sec || 0)));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const rem = s % 60;
+        if (h > 0) return h + "h " + m + "m " + rem + "s";
+        if (m > 0) return m + "m " + rem + "s";
+        return rem + "s";
+      }
+
+      function makeBadge(text, className) {
+        const span = document.createElement("span");
+        span.className = "badge " + className;
+        span.textContent = text;
+        return span;
+      }
+
+      function makeCell(text, className) {
+        const td = document.createElement("td");
+        if (className) td.className = className;
+        td.textContent = text;
+        return td;
+      }
+
+      function renderProviders(providers) {
+        const grid = document.getElementById("provider-grid");
+        grid.replaceChildren();
+        const list = Array.isArray(providers) ? providers : [];
+        let healthy = 0;
+
+        list.forEach(function (p) {
+          const state = String(p.circuit_state || "closed").toLowerCase();
+          if (p.enabled && state !== "open") healthy += 1;
+
+          const card = document.createElement("div");
+          card.className = "provider-card state-" + state;
+
+          const head = document.createElement("div");
+          head.className = "provider-head";
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "provider-name";
+          nameEl.textContent = String(p.name || "unknown");
+
+          const badgeClass = state === "open"
+            ? "badge-open"
+            : (state === "half_open" ? "badge-half_open" : "badge-closed");
+          const stateBadge = makeBadge(state.toUpperCase(), badgeClass);
+
+          head.appendChild(nameEl);
+          head.appendChild(stateBadge);
+          card.appendChild(head);
+
+          const metaRow = document.createElement("div");
+          metaRow.className = "provider-meta-row";
+          const metaText = [
+            "kind=" + String(p.kind || "unknown"),
+            "prio=" + String(p.priority ?? 1),
+            "weight=" + String(p.weight ?? 100),
+            p.enabled ? "enabled" : "DISABLED"
+          ].join(" · ");
+          metaRow.textContent = metaText;
+          card.appendChild(metaRow);
+
+          const metricsGrid = document.createElement("div");
+          metricsGrid.className = "provider-metrics";
+
+          function addMetric(label, value) {
+            const box = document.createElement("div");
+            const l = document.createElement("div");
+            l.className = "pm-label";
+            l.textContent = label;
+            const v = document.createElement("div");
+            v.className = "pm-val";
+            v.textContent = value;
+            box.appendChild(l);
+            box.appendChild(v);
+            metricsGrid.appendChild(box);
+          }
+
+          addMetric("EWMA Latency", fmtMs(p.ewma_latency_ms || 0));
+          addMetric("Requests", fmtNum(p.total_requests || 0));
+          addMetric("Failures", String(p.consecutive_failures || 0) + " / " + String(p.total_failures || 0));
+          card.appendChild(metricsGrid);
+
+          if (p.cooldown_remaining_seconds && Number(p.cooldown_remaining_seconds) > 0) {
+            const cd = document.createElement("div");
+            cd.className = "provider-meta-row";
+            cd.textContent = "Cooldown remaining: " + Number(p.cooldown_remaining_seconds).toFixed(1) + "s";
+            card.appendChild(cd);
+          }
+
+          if (p.last_error) {
+            const errBox = document.createElement("div");
+            errBox.className = "provider-error";
+            errBox.textContent = "Last error: " + String(p.last_error);
+            card.appendChild(errBox);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "provider-actions";
+
+          const tripBtn = document.createElement("button");
+          tripBtn.type = "button";
+          tripBtn.className = "btn btn-danger";
+          tripBtn.textContent = "Trip Breaker";
+          tripBtn.disabled = state === "open";
+          tripBtn.addEventListener("click", function () {
+            triggerBreakerAction(String(p.name), "trip");
+          });
+
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "btn btn-success";
+          resetBtn.textContent = "Reset Breaker";
+          resetBtn.addEventListener("click", function () {
+            triggerBreakerAction(String(p.name), "reset");
+          });
+
+          actions.appendChild(tripBtn);
+          actions.appendChild(resetBtn);
+          card.appendChild(actions);
+
+          grid.appendChild(card);
+        });
+
+        document.getElementById("provider-summary").textContent =
+          healthy + " / " + list.length + " healthy";
+      }
+
+      function renderCache(cache) {
+        const c = cache || {};
+        const exact = Number(c.exact_hits || 0);
+        const semantic = Number(c.semantic_hits || 0);
+        const misses = Number(c.misses || 0);
+        const bypasses = Number(c.bypasses || 0);
+        const total = exact + semantic + misses + bypasses;
+
+        const pct = function (v) { return total > 0 ? ((v / total) * 100).toFixed(2) + "%" : "0%"; };
+        document.getElementById("seg-exact").style.width = pct(exact);
+        document.getElementById("seg-semantic").style.width = pct(semantic);
+        document.getElementById("seg-miss").style.width = pct(misses);
+        document.getElementById("seg-bypass").style.width = pct(bypasses);
+
+        document.getElementById("cs-exact-hits").textContent = fmtNum(exact);
+        document.getElementById("cs-semantic-hits").textContent = fmtNum(semantic);
+        document.getElementById("cs-misses").textContent = fmtNum(misses);
+        document.getElementById("cs-bypasses").textContent = fmtNum(bypasses);
+        document.getElementById("cs-exact-entries").textContent = fmtNum(c.exact_entries || 0);
+        document.getElementById("cs-semantic-entries").textContent = fmtNum(c.semantic_entries || 0);
+        document.getElementById("cs-evictions").textContent = fmtNum(c.evictions || 0);
+        document.getElementById("cs-hit-rate").textContent = (Number(c.hit_rate || 0) * 100).toFixed(1) + "%";
+      }
+
+      function renderTenants(tenants) {
+        const tbody = document.getElementById("tenant-tbody");
+        tbody.replaceChildren();
+        const list = Array.isArray(tenants) ? tenants : [];
+        document.getElementById("tenant-count").textContent =
+          list.length + (list.length === 1 ? " tenant" : " tenants");
+
+        if (list.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 7;
+          td.className = "empty-row";
+          td.textContent = "No tenant usage recorded yet.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        list.forEach(function (t) {
+          const tr = document.createElement("tr");
+          tr.appendChild(makeCell(String(t.tenant || "default"), "mono"));
+          tr.appendChild(makeCell(fmtNum(t.requests || 0), "num"));
+          tr.appendChild(makeCell(fmtNum(t.errors || 0), "num"));
+          tr.appendChild(makeCell(fmtNum(t.cache_hits || 0), "num"));
+          tr.appendChild(makeCell(fmtNum(t.prompt_tokens || 0), "num"));
+          tr.appendChild(makeCell(fmtNum(t.completion_tokens || 0), "num"));
+          tr.appendChild(makeCell(fmtCost(t.estimated_cost_usd || 0), "num"));
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderRecentRequests(recent) {
+        const tbody = document.getElementById("recent-tbody");
+        tbody.replaceChildren();
+        const list = Array.isArray(recent) ? recent : [];
+        document.getElementById("recent-count").textContent =
+          list.length + (list.length === 1 ? " trace" : " traces");
+
+        if (list.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 10;
+          td.className = "empty-row";
+          td.textContent = "Waiting for gateway traffic...";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        list.forEach(function (r) {
+          const tr = document.createElement("tr");
+
+          tr.appendChild(makeCell(String(r.request_id || "—"), "mono"));
+
+          const modelLabel = (r.actual_model && r.actual_model !== r.requested_model)
+            ? String(r.requested_model) + " -> " + String(r.actual_model)
+            : String(r.requested_model || "—");
+          tr.appendChild(makeCell(modelLabel, "mono"));
+
+          tr.appendChild(makeCell(String(r.routed_provider || "—"), "mono"));
+
+          const cacheTd = document.createElement("td");
+          const cStatus = String(r.cache_status || "miss");
+          const cClass = cStatus === "exact_hit"
+            ? "badge-exact"
+            : (cStatus === "semantic_hit" ? "badge-semantic" : (cStatus === "bypass" ? "badge-bypass" : "badge-muted"));
+          cacheTd.appendChild(makeBadge(cStatus, cClass));
+          tr.appendChild(cacheTd);
+
+          tr.appendChild(makeCell(String(r.fallback_count || 0), "num"));
+
+          const statusTd = document.createElement("td");
+          const sc = Number(r.status_code || 0);
+          const scClass = sc >= 500 ? "badge-status-5xx" : (sc >= 400 ? "badge-status-4xx" : "badge-status-2xx");
+          const statusLabel = r.error_code ? (String(sc) + " " + String(r.error_code)) : String(sc);
+          statusTd.appendChild(makeBadge(statusLabel, scClass));
+          tr.appendChild(statusTd);
+
+          tr.appendChild(makeCell(fmtMs(r.latency_ms), "num"));
+          tr.appendChild(makeCell(r.ttft_ms !== null && r.ttft_ms !== undefined ? fmtMs(r.ttft_ms) : "—", "num"));
+          tr.appendChild(makeCell(fmtNum(r.total_tokens || 0), "num"));
+          tr.appendChild(makeCell(fmtCost(r.estimated_cost_usd || 0), "num"));
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderOverview(data) {
+        const isOk = data.status === "ok";
+        const statusPill = document.getElementById("status-pill");
+        statusPill.className = "pill " + (isOk ? "ok" : "degraded");
+        document.getElementById("status-pill-text").textContent = isOk ? "HEALTHY" : "DEGRADED";
+
+        document.getElementById("strategy-pill").textContent =
+          "strategy: " + String(data.routing_strategy || "priority_failover");
+
+        const kpiStatus = document.getElementById("kpi-status");
+        kpiStatus.textContent = isOk ? "OK" : "DEGRADED";
+        kpiStatus.className = "kpi-value " + (isOk ? "accent-ok" : "accent-err");
+
+        document.getElementById("kpi-uptime").textContent =
+          "Uptime: " + fmtUptime(data.uptime_seconds) + " · Inflight: " + String(data.inflight_requests || 0);
+
+        document.getElementById("kpi-requests").textContent = fmtNum(data.total_requests || 0);
+        document.getElementById("kpi-error-rate").textContent =
+          "Errors: " + fmtNum(data.total_errors || 0) +
+          " (" + (Number(data.error_rate || 0) * 100).toFixed(2) + "%)";
+
+        document.getElementById("kpi-p50-p95").textContent =
+          Number(data.p50_ms || 0).toFixed(1) + " / " + Number(data.p95_ms || 0).toFixed(1) + " ms";
+        document.getElementById("kpi-p99").textContent =
+          "P99: " + Number(data.p99_ms || 0).toFixed(1) + " ms";
+
+        document.getElementById("kpi-ttft").textContent =
+          data.avg_ttft_ms !== null && data.avg_ttft_ms !== undefined ? fmtMs(data.avg_ttft_ms) : "—";
+
+        const cache = data.cache || {};
+        document.getElementById("kpi-cache-rate").textContent =
+          (Number(cache.hit_rate || 0) * 100).toFixed(1) + "%";
+        document.getElementById("kpi-cache-breakdown").textContent =
+          "Exact: " + fmtNum(cache.exact_hits || 0) + " · Sem: " + fmtNum(cache.semantic_hits || 0);
+
+        document.getElementById("kpi-tokens").textContent = fmtNum(data.total_tokens || 0);
+        document.getElementById("kpi-cost").textContent =
+          "Est. Cost: " + fmtCost(data.total_cost_usd || 0);
+
+        renderProviders(data.providers);
+        renderCache(cache);
+        renderTenants(data.tenants);
+        renderRecentRequests(data.recent_requests);
+
+        const now = new Date();
+        document.getElementById("poll-timestamp").textContent =
+          "Updated: " + now.toTimeString().slice(0, 8);
+      }
+
+      async function fetchOverview() {
+        if (inFlightFetch) return;
+        inFlightFetch = true;
+        try {
+          const resp = await fetch("/admin/overview", { headers: getAdminHeaders() });
+          if (!resp.ok) {
+            setBanner("Failed to fetch /admin/overview (HTTP " + resp.status + "). Check Admin Key if enabled.");
+            return;
+          }
+          const data = await resp.json();
+          setBanner("");
+          renderOverview(data);
+        } catch (err) {
+          setBanner("Gateway unreachable: " + String(err));
+        } finally {
+          inFlightFetch = false;
+        }
+      }
+
+      async function triggerBreakerAction(providerName, action) {
+        const url = "/admin/circuit-breakers/" + encodeURIComponent(providerName) + "/" + action;
+        try {
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: getAdminHeaders()
+          });
+          if (!resp.ok) {
+            showToast("Breaker " + action + " failed (HTTP " + resp.status + ")", "err");
+            return;
+          }
+          const snap = await resp.json();
+          showToast(
+            "Provider '" + providerName + "' breaker is now " + String(snap.circuit_state || "").toUpperCase(),
+            action === "reset" ? "ok" : ""
+          );
+          await fetchOverview();
+        } catch (err) {
+          showToast("Breaker action error: " + String(err), "err");
+        }
+      }
+
+      async function clearCache() {
+        try {
+          const resp = await fetch("/admin/cache/clear", {
+            method: "POST",
+            headers: getAdminHeaders()
+          });
+          if (!resp.ok) {
+            showToast("Cache clear failed (HTTP " + resp.status + ")", "err");
+            return;
+          }
+          const data = await resp.json();
+          showToast("Cleared " + String(data.cleared_entries ?? 0) + " cache entries", "ok");
+          await fetchOverview();
+        } catch (err) {
+          showToast("Cache clear error: " + String(err), "err");
+        }
+      }
+
+      function startPolling() {
+        if (pollTimer !== null) window.clearInterval(pollTimer);
+        pollTimer = window.setInterval(fetchOverview, POLL_INTERVAL_MS);
+      }
+
+      btnTogglePoll.addEventListener("click", function () {
+        pollingActive = !pollingActive;
+        if (pollingActive) {
+          btnTogglePoll.textContent = "Pause 2s";
+          startPolling();
+          fetchOverview();
+        } else {
+          btnTogglePoll.textContent = "Resume 2s";
+          if (pollTimer !== null) {
+            window.clearInterval(pollTimer);
+            pollTimer = null;
+          }
+        }
+      });
+
+      btnRefresh.addEventListener("click", fetchOverview);
+      btnClearCache.addEventListener("click", clearCache);
+      adminKeyInput.addEventListener("change", fetchOverview);
+
+      fetchOverview();
+      startPolling();
+    })();
+  </script>
+</body>
+</html>
