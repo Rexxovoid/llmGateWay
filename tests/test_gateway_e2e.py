@@ -95,7 +95,7 @@ async def test_production_runtime_exact_semantic_cache_and_sse_replay(tmp_path: 
             assert r3.status_code == 200
             assert r3.headers["x-gateway-cache"] == "semantic_hit"
 
-            # 5) Streaming request hitting exact cache -> valid SSE replay
+            # 5) Streaming request hitting exact cache -> valid SSE replay with usage parity
             r4 = await client.post(
                 "/v1/chat/completions",
                 json={
@@ -107,7 +107,23 @@ async def test_production_runtime_exact_semantic_cache_and_sse_replay(tmp_path: 
             )
             assert r4.status_code == 200
             assert r4.headers["x-gateway-cache"] == "exact_hit"
+            assert '"usage"' in r4.text
             assert "data: [DONE]" in r4.text
+
+            # 5a) Explicit include_usage=False suppresses usage chunk on cached SSE replay
+            r4_no_usage = await client.post(
+                "/v1/chat/completions",
+                json={
+                    "model": "deepseek-chat",
+                    "temperature": 0.0,
+                    "stream": True,
+                    "stream_options": {"include_usage": False},
+                    "messages": [{"role": "user", "content": "我这蓝牙耳机左耳突然没声音了咋办"}],
+                },
+            )
+            assert r4_no_usage.status_code == 200
+            assert r4_no_usage.headers["x-gateway-cache"] == "exact_hit"
+            assert '"usage"' not in r4_no_usage.text
 
             # 5b) Live (uncached) SSE stream -> valid OpenAI JSON chunk frames
             r5 = await client.post(
@@ -134,8 +150,8 @@ async def test_production_runtime_exact_semantic_cache_and_sse_replay(tmp_path: 
             ov = await client.get("/admin/overview")
             assert ov.status_code == 200
             ov_data = ov.json()
-            assert ov_data["total_requests"] == 5
-            assert ov_data["cache"]["exact_hits"] >= 2
+            assert ov_data["total_requests"] == 6
+            assert ov_data["cache"]["exact_hits"] >= 3
             assert ov_data["cache"]["semantic_hits"] >= 1
 
             prom = await client.get("/metrics")

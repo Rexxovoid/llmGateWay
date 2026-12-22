@@ -1459,10 +1459,10 @@ def create_gateway_app(
                         headers=hit_headers,
                     )
 
-                include_usage = bool(
-                    isinstance(body.stream_options, dict)
-                    and body.stream_options.get("include_usage")
-                )
+                if isinstance(body.stream_options, dict) and "include_usage" in body.stream_options:
+                    include_usage = bool(body.stream_options["include_usage"])
+                else:
+                    include_usage = cached_resp.usage.total_tokens > 0
 
                 async def _cached_stream() -> AsyncIterator[bytes]:
                     try:
