@@ -1,7 +1,14 @@
 # AI 客服工程三部曲：全景综合项目报表
 
 > **覆盖项目群**：`OrderAgent`（企业级多轮售后客服 Agent） + `agentStress`（AI Agent 专精全链路压测与诊断平台） + `llmGateWay`（企业级 OpenAI/DeepSeek 兼容 AI 网关）
-> **报告日期**：2026-12-22 | **验证状态**：三项目独立单测 **1,210 项全绿** + 本机真实 TCP 三项目闭环联调 **3/3 基准全部 PASS**
+> **报告日期**：2026-12-22 | **验证状态**：三项目独立单测 **1,210 项全绿** + 本机真实 TCP 离线高吞吐（A/B/C）与**真实在线 RAGFlow + 云端 DeepSeek/Qwen（D1/D2/D3）** 6/6 基准全数 PASS
+>
+> **完整 5 卷分册团队详细报表**：
+> - [`00_EXECUTIVE_SUMMARY.md`](team_report/00_EXECUTIVE_SUMMARY.md)（团队总报表与成果总览）
+> - [`01_SYSTEM_ARCHITECTURE_AND_LOGIC.md`](team_report/01_SYSTEM_ARCHITECTURE_AND_LOGIC.md)（三项目功能矩阵与架构设计思路）
+> - [`02_TRI_PROJECT_LIVE_TEST_REPORT.md`](team_report/02_TRI_PROJECT_LIVE_TEST_REPORT.md)（6 组联调压测全量实测报表，含在线 RAGFlow + 真 DeepSeek/Qwen）
+> - [`03_BUGS_AND_SOLUTIONS_POSTMORTEM.md`](team_report/03_BUGS_AND_SOLUTIONS_POSTMORTEM.md)（14 个跨项目真实 Bug 狩猎与工程复盘）
+> - [`04_OPERATIONS_AND_DEMO_PLAYBOOK.md`](team_report/04_OPERATIONS_AND_DEMO_PLAYBOOK.md)（部署运维手册与现场演示剧本）
 
 ---
 
@@ -146,6 +153,18 @@ flowchart TB
 #### (3) 白盒日志耗时拆解与产成品清单
 - **服务端白盒分解**：`server_turn_ms` P50=`34.16 ms` / P95=`114.41 ms`，其中工具执行 `tool_ms`（26 次工具调用）P50 仅 **`2.86 ms`**；完整落盘 237 份 `orderagent/agent/*.json` + 263 份 `gateway/*.json`；
 - **单次压测自动产出 7 类交付物**：`summary.json`、`requests.csv`、`timeseries.csv`、`report.md`、`report.html`、`diagnostics.json`、`trace.json`（可直接拖入 Chrome `chrome://tracing` 或 Perfetto 查看毫秒级并发瀑布图）。
+
+### 3.4 Benchmarks D1 / D2 / D3：全真在线 RAGFlow + 云端 DeepSeek / Qwen 生产链路实测
+
+在您开启真实在线 RAGFlow 知识库服务（`rag_mode=remote`，`评测基础知识库` / `售后助手`）与云端 DeepSeek (`deepseek-v4-flash`) / 阿里云 Qwen (`qwen3.8-flash`) 环境下，团队进一步完成了 3 组全真生产链路验证（隔离临时 SQLite、对在线知识库严格只读）：
+
+| 实测项 | 核心实测战果 | 结论 |
+| :--- | :--- | :---: |
+| **D1：全真三项目闭环**<br/>(`agentStress → OrderAgent [LIVE RAGFlow] → llmGateWay → LIVE DeepSeek`) | 91 请求（87 个 `200` + 4 个预期 `409` 并发锁），**`0.00%` 意外报错**，**0 跨用户泄漏**，4/4 SLO 全绿；**100% 白盒 RAG 拆解**：`binding P50=0.01ms`（30s 缓存生效）、`retrieval P50=597.93ms`、`selection P50=609.18ms`、`rag_total P50=1,365.35ms`；网关承接 54 次真 DeepSeek 调用（0 错，`329,327` tok，`` `$0.103690` ``） | **PASS** |
+| **D2：真云端主备熔断切换**<br/>(`DeepSeek OPEN → Qwen 接管 OrderAgent+RAGFlow`) | 手动将 `deepseek-primary` 熔断置 `OPEN` 后，真实用户咨询经 `OrderAgent + 在线 RAGFlow → llmGateWay` 无感切至阿里云 **`qwen3.8-flash`**（`1,561.7 ms`, HTTP 200），状态机验证证据通过并精准澄清：`「您连接的是手机还是电脑？」` | **PASS** |
+| **D3：真云端 DeepSeek 缓存 A/B**<br/>(`agentstress compare` OFF vs ON) | 10s 内请求从 21 增至 **193**（吞吐 **`1.92 → 19.30 RPS, +907.47%`**），延迟 **P50 `922.78 → 5.58 ms (-99.40%)`**、**P95 `1,122.36 → 7.88 ms (-99.30%)`**、**TTFT P95 `-98.22%`**、流式吞吐 **`100.16 → 17,712.56 tok/s (+17,584.80%)`**，命中率 **`97.9%`**（65 Exact + 124 Semantic），单请求云端成本直降 **`-97.92%`** | **`IMPROVED`** |
+
+> 完整分项表、白盒归因分析及 14 个跨项目 Bug 深度复盘请见分册 [`docs/team_report/02_TRI_PROJECT_LIVE_TEST_REPORT.md`](team_report/02_TRI_PROJECT_LIVE_TEST_REPORT.md) 与 [`docs/team_report/03_BUGS_AND_SOLUTIONS_POSTMORTEM.md`](team_report/03_BUGS_AND_SOLUTIONS_POSTMORTEM.md)。
 
 ---
 
