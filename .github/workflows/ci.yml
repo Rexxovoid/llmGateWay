@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-smoke:
+    name: Lint, Test, Validate & Smoke Boot
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Sync locked dependencies
+        run: uv sync --locked
+
+      - name: Lint with ruff
+        run: uv run ruff check src tests
+
+      - name: Run unit test suite
+        run: uv run pytest -q
+
+      - name: Validate all gateway preset configs
+        run: |
+          uv run llmgateway validate configs/gateway_local_mock.yaml
+          uv run llmgateway validate configs/gateway_orderagent_deepseek.yaml
+          uv run llmgateway validate configs/gateway_chaos_failover.yaml
+          uv run llmgateway validate configs/gateway_tri_project_demo.yaml
+          uv run llmgateway configs --dir configs
+
+      - name: Live gateway smoke boot
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run llmgateway serve --config configs/gateway_local_mock.yaml --port 9099 > /tmp/llmgateway-smoke.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          READY=0
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:9099/api/health > /dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            sleep 0.5
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "Gateway failed to become ready in time:"
+            cat /tmp/llmgateway-smoke.log
+            exit 1
+          fi
+
+          echo "Checking /api/health..."
+          curl -fsS http://127.0.0.1:9099/api/health
+          echo ""
+
+          echo "Checking /v1/models..."
+          curl -fsS http://127.0.0.1:9099/v1/models
+          echo ""
+
+          echo "Checking /v1/chat/completions..."
+          curl -fsS -X POST http://127.0.0.1:9099/v1/chat/completions \
+            -H "Content-Type: application/json" \
+            -d '{"model":"orderagent-default","messages":[{"role":"user","content":"Hello CI smoke test"}]}'
+          echo ""
+
+          echo "Checking /metrics..."
+          curl -fsS http://127.0.0.1:9099/metrics | head -n 20

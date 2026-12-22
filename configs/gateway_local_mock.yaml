@@ -1,0 +1,99 @@
+# Zero-cost local development & stress-testing gateway configuration.
+# Runs two deterministic mock_echo backends with priority failover, exact+semantic caching,
+# PII guardrails, and generous rate limits for rapid local iteration.
+
+name: llmgateway-local-mock
+
+server:
+  host: 127.0.0.1
+  port: 9000
+  request_timeout_seconds: 60.0
+  max_concurrent_requests: 300
+
+auth:
+  require_api_key: false
+  admin_api_key_env: LLMGATEWAY_ADMIN_KEY
+  default_rpm_limit: 6000
+  default_tpm_limit: 5000000
+  default_daily_budget_usd: 1000.0
+  keys: []
+
+providers:
+  - name: mock-primary
+    kind: mock_echo
+    enabled: true
+    default_model: deepseek-chat
+    model_map:
+      orderagent-default: deepseek-chat
+      deepseek-chat: deepseek-chat
+    priority: 1
+    weight: 100
+    timeout_seconds: 30.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+    mock_latency_ms: 20.0
+    mock_jitter_ms: 5.0
+    mock_ttft_ms: 8.0
+    mock_token_delay_ms: 2.0
+    mock_fault_rate: 0.0
+    mock_rate_limit_rate: 0.0
+
+  - name: mock-backup
+    kind: mock_echo
+    enabled: true
+    default_model: deepseek-chat
+    model_map:
+      orderagent-default: deepseek-chat
+      deepseek-chat: deepseek-chat
+    priority: 2
+    weight: 100
+    timeout_seconds: 30.0
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+    mock_latency_ms: 35.0
+    mock_jitter_ms: 8.0
+    mock_ttft_ms: 12.0
+    mock_token_delay_ms: 3.0
+    mock_fault_rate: 0.0
+    mock_rate_limit_rate: 0.0
+
+routing:
+  strategy: priority_failover
+  model_routes:
+    orderagent-default:
+      - mock-primary
+      - mock-backup
+    deepseek-chat:
+      - mock-primary
+      - mock-backup
+  max_attempts: 2
+  retry_on_statuses: [429, 500, 502, 503, 504]
+  ewma_alpha: 0.3
+
+circuit_breaker:
+  enabled: true
+  failure_threshold: 3
+  recovery_timeout_seconds: 15.0
+  half_open_max_calls: 2
+
+cache:
+  enabled: true
+  exact_ttl_seconds: 300.0
+  max_entries: 2048
+  max_temperature_for_cache: 0.3
+  semantic_enabled: true
+  semantic_threshold: 0.78
+  semantic_ttl_seconds: 180.0
+  cache_streaming: true
+
+guardrails:
+  pii_redaction_enabled: true
+  prompt_injection_mode: tag
+  max_prompt_chars: 64000
+  max_tokens_cap: 4096
+
+observability:
+  sqlite_path: runtime/gateway_local_mock.sqlite3
+  log_dir: runtime/logs
+  prometheus_enabled: true
+  recent_traces_limit: 200
