@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Secrets & local runtime
+.env
+*.env
+!*.env.example
+runtime/
+logs/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
