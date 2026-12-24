@@ -2,7 +2,7 @@
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/pytest-129%20passed-2ea44f.svg)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-139%20passed-2ea44f.svg)](tests/)
 [![Ruff](https://img.shields.io/badge/ruff-0%20errors-261230.svg)](pyproject.toml)
 
 **企业级 OpenAI / DeepSeek 兼容 AI 网关（AI Gateway）**——面向多租户 Agent 生产流量的统一模型接入、智能路由、熔断容灾、双令牌桶限流、两级语义缓存、安全护栏与全链路可观测性控制平面。
@@ -97,17 +97,37 @@ uv run llmgateway health --url http://127.0.0.1:9000
 uv run llmgateway stats  --url http://127.0.0.1:9000
 ```
 
-### 5. Docker 一键运行
+### 5. Docker 单服务一键运行
 
 ```bash
 docker compose up --build
 ```
 
+### 6. 三项目一体化一键联调（Docker & 本机纯 HTTP 直连，免配置 HTTPS）
+
+通过 `deploy/trilogy/` 可一键联动 `llmGateWay (:9000)` + `OrderAgent (:8000)` + `agentStress`：
+
+```powershell
+# 1) 初始化本地环境文件（可选静默同步上游密钥，零明文回显，受 .gitignore 保护）
+.\deploy\trilogy\trilogy.ps1 -Action init-env
+
+# 2) 模式一：Docker Compose 一键启动（默认零成本 Mock；切换真云端用 -Profile live）
+.\deploy\trilogy\trilogy.ps1 -Mode docker -Profile mock -Action up
+.\deploy\trilogy\trilogy.ps1 -Mode docker -Profile mock -Action smoke -WithStress
+
+# 3) 模式二：本机纯 HTTP 直连启动（无需 Docker，自动隔离 Mock 库与日志）
+.\deploy\trilogy\trilogy.ps1 -Mode local -Profile mock -Action up
+.\deploy\trilogy\trilogy.ps1 -Mode local -Profile mock -Action smoke -WithStress
+.\deploy\trilogy\trilogy.ps1 -Mode local -Action down
+```
+
+详见 [三项目一键部署快速手册 (`deploy/trilogy/README.md`)](deploy/trilogy/README.md) 与 [跨三项目问题复盘与一体化部署指南 (`docs/TRILOGY_ONECLICK_INTEGRATION_GUIDE.md`)](docs/TRILOGY_ONECLICK_INTEGRATION_GUIDE.md)。
+
 ---
 
 ## 实测验证结果（100% 真实本机联调采集）
 
-- **单元测试 & 静态检查**：`uv run ruff check src tests` **0 errors**，`uv run pytest -q` **129 passed (0 warnings)**。
+- **单元测试 & 静态检查**：`uv run ruff check src tests` **0 errors**，`uv run pytest -q` **139 passed (0 warnings)**。
 - **Benchmark A（`agentStress → llmGateWay` 缓存 OFF vs ON A/B 对比，144 路 SSE 请求）**：
   - P50 延迟：`49.24 ms → 4.36 ms`（**-91.15%**）
   - P95 延迟：`50.39 ms → 5.39 ms`（**-89.31%**）
@@ -137,7 +157,13 @@ llmGateWay/
 │   ├── gateway_orderagent_deepseek.yaml # 生产级 DeepSeek 主 + Qwen 备配置模板
 │   ├── gateway_chaos_failover.yaml      # 60% 主后端故障注入混沌容灾演示配置
 │   └── gateway_tri_project_demo.yaml    # 三项目联调专用配置
+├── deploy/trilogy/
+│   ├── compose.trilogy.yaml             # 三项目统一 Docker Compose 编排（trilogy-net 纯 HTTP）
+│   ├── trilogy.ps1                      # Windows PS 5.1 一键启停/冒烟/压测编排脚本
+│   ├── .env.trilogy.example             # 三项目零密钥环境模板
+│   └── README.md                        # Docker 与本机直连快速上手手册
 ├── docs/
+│   ├── TRILOGY_ONECLICK_INTEGRATION_GUIDE.md # 跨三项目问题复盘、方案与双模式部署完整指南
 │   ├── DESIGN_AND_GUIDE.md              # 详细架构设计、实测数据、Bug 复盘与使用指南
 │   └── TRILOGY_FINAL_REPORT.md          # 三项目全链路综合项目报表（OrderAgent + agentStress + llmGateWay）
 ├── src/llmgateway/
@@ -151,8 +177,8 @@ llmGateWay/
 │   ├── resilience/{circuit_breaker,rate_limiter}.py
 │   ├── routing/router.py                # 多策略路由器与 EWMA 延迟追踪
 │   └── static/dashboard.html            # 零 CDN 自包含暗黑运维控制台
-├── tests/                               # 129 项单元测试与全栈 E2E 测试
-├── Dockerfile / compose.yaml / .github/workflows/ci.yml
+├── tests/                               # 139 项单元测试与全栈 E2E 测试
+├── .env.example / Dockerfile / compose.yaml / .github/workflows/ci.yml
 └── pyproject.toml
 ```
 
@@ -160,6 +186,8 @@ llmGateWay/
 
 ## 延伸文档与完整团队报表
 
+- [**三项目 Docker 与本机纯 HTTP 一键联调问题复盘与部署指南 (`docs/TRILOGY_ONECLICK_INTEGRATION_GUIDE.md`)**](docs/TRILOGY_ONECLICK_INTEGRATION_GUIDE.md)
+- [**三项目一键编排快速上手 (`deploy/trilogy/README.md`)**](deploy/trilogy/README.md)
 - [设计思路、测试结果、Bug 复盘与完整使用指南 (`docs/DESIGN_AND_GUIDE.md`)](docs/DESIGN_AND_GUIDE.md)
 - [三项目联动全景综合报表 (`docs/TRILOGY_FINAL_REPORT.md`)](docs/TRILOGY_FINAL_REPORT.md)
 - **专家团队 5 卷分册详细总报表 (`docs/team_report/`)**：
