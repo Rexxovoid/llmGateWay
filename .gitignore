@@ -10,8 +10,13 @@ build/
 
 # Secrets & local runtime
 .env
+.env.*
 *.env
+*.env.*
+!.env.example
 !*.env.example
+!.env.*.example
+!*.env.*.example
 runtime/
 logs/
 *.sqlite3
