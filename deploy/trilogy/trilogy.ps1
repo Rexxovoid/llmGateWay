@@ -230,7 +230,7 @@ function Invoke-NativeQuiet {
     $ErrorActionPreference = 'Continue'
     try {
         $output = & $FilePath @Arguments 2>&1
-        $code = $LASTEXITCODE
+        $code = [int]$LASTEXITCODE
         return @{
             ExitCode = $code
             Output   = ($output | Out-String).Trim()
@@ -248,8 +248,8 @@ function Invoke-NativeStream {
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $FilePath @Arguments
-        return $LASTEXITCODE
+        & $FilePath @Arguments | Out-Host
+        return [int]$LASTEXITCODE
     } finally {
         $ErrorActionPreference = $prevPref
     }
