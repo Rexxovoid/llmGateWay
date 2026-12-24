@@ -781,7 +781,7 @@ function Invoke-LocalUp {
 
     $gwConfig = Get-GatewayConfigForProfile -EnvMap $envMap -SelectedProfile $Profile
     $gwKey = Get-EffectiveSetting -EnvMap $envMap -Key 'ORDERAGENT_GATEWAY_KEY' -DefaultValue 'gw-orderagent-demo'
-    $stressKey = Get-EffectiveSetting -EnvMap $envMap -Key 'LLM_GATEWAY_API_KEY' -DefaultValue $gwKey
+    $stressKey = Get-EffectiveSetting -EnvMap $envMap -Key 'LLM_GATEWAY_API_KEY' -DefaultValue 'gw-agentstress-demo'
     $adminKey = Get-EffectiveSetting -EnvMap $envMap -Key 'LLMGATEWAY_ADMIN_KEY' -DefaultValue ''
     $deepKey = Get-EffectiveSetting -EnvMap $envMap -Key 'DEEP_API_KEY' -DefaultValue ''
     $qwenKey = Get-EffectiveSetting -EnvMap $envMap -Key 'QIWEN_API_KEY' -DefaultValue ''
@@ -1052,7 +1052,7 @@ function Invoke-SmokeCheck {
     $envMap = Read-DotEnvFile -Path $EnvFile
     $paths = Get-ResolvedRepoPaths -EnvMap $envMap
     $gwKey = Get-EffectiveSetting -EnvMap $envMap -Key 'ORDERAGENT_GATEWAY_KEY' -DefaultValue 'gw-orderagent-demo'
-    $stressKey = Get-EffectiveSetting -EnvMap $envMap -Key 'LLM_GATEWAY_API_KEY' -DefaultValue $gwKey
+    $stressKey = Get-EffectiveSetting -EnvMap $envMap -Key 'LLM_GATEWAY_API_KEY' -DefaultValue 'gw-agentstress-demo'
     $deepModel = Get-EffectiveSetting -EnvMap $envMap -Key 'DEEP_MODEL' -DefaultValue 'deepseek-v4-flash'
 
     $activeGwPort = $GatewayPort
@@ -1200,6 +1200,13 @@ function Invoke-SmokeCheck {
                         $stressArgs = @('run', 'agentstress', 'run', $presetToRun, '--fail-on-slo', '--no-progress')
                         if ($presetToRun -like '*local_smoke*' -or $presetToRun -like '*orderagent*') {
                             $stressArgs += @('--url', ("http://127.0.0.1:{0}" -f $activeOaPort))
+                            $isMockStack = ($Profile -eq 'mock') -or ($null -ne $localState -and $localState.profile -eq 'mock')
+                            if ($isMockStack) {
+                                $mockLogsDir = Join-Path $RuntimeDir 'orderagent_mock\logs'
+                                if (Test-Path -LiteralPath $mockLogsDir) {
+                                    $stressArgs += @('--log-dir', $mockLogsDir)
+                                }
+                            }
                         } elseif ($presetToRun -like '*gateway*') {
                             $stressArgs += @('--url', ("http://127.0.0.1:{0}" -f $activeGwPort))
                         }
