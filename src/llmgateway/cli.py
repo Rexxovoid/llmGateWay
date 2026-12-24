@@ -19,7 +19,13 @@ from rich.table import Table
 from rich.text import Text
 
 from llmgateway import __version__
-from llmgateway.config import GatewayConfig, ProviderConfig, load_gateway_config
+from llmgateway.config import (
+    GatewayConfig,
+    ProviderConfig,
+    load_default_env_files,
+    load_env_file,
+    load_gateway_config,
+)
 from llmgateway.models import GatewayOverviewSnapshot, RoutingStrategy
 
 VALID_ROUTING_STRATEGIES: tuple[RoutingStrategy, ...] = (
@@ -57,6 +63,23 @@ def _create_gateway_app(cfg: GatewayConfig) -> Any:
     from llmgateway.app import create_gateway_app
 
     return create_gateway_app(cfg)
+
+
+def _load_cli_env(
+    env_file: Path | None,
+    *,
+    config_path: Path | None,
+    console: Console,
+) -> list[Path]:
+    """Load an explicit --env-file or auto-discover default .env files (override=False)."""
+    if env_file is not None:
+        try:
+            load_env_file(env_file, override=False, missing_ok=False)
+        except OSError as exc:
+            console.print(f"[bold red]Failed to load env file '{env_file}':[/bold red] {exc}")
+            raise typer.Exit(code=1) from exc
+        return [env_file]
+    return load_default_env_files(config_path=config_path, override=False)
 
 
 def _format_provider_auth(provider: ProviderConfig) -> str:
@@ -451,6 +474,13 @@ def serve(
             help="Path to YAML/JSON gateway config file. Uses default GatewayConfig if omitted.",
         ),
     ] = None,
+    env_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--env-file",
+            help="Optional .env file to load before starting (existing process env vars win).",
+        ),
+    ] = None,
     host: Annotated[
         str | None,
         typer.Option("--host", help="Override server bind host."),
@@ -484,9 +514,11 @@ def serve(
         )
         raise typer.Exit(code=1)
 
+    _load_cli_env(env_file, config_path=config, console=console)
+
     if config is not None:
         try:
-            cfg = load_gateway_config(config)
+            cfg = load_gateway_config(config, auto_load_env=False)
         except Exception as exc:
             console.print(f"[bold red]Failed to load config '{config}':[/bold red] {exc}")
             raise typer.Exit(code=1) from exc
@@ -515,11 +547,19 @@ def validate(
         Path,
         typer.Argument(help="Path to YAML or JSON gateway configuration file."),
     ],
+    env_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--env-file",
+            help="Optional .env file to load before validating (existing process env vars win).",
+        ),
+    ] = None,
 ) -> None:
     """Validate a gateway YAML/JSON config file and print a summary table."""
     console = _make_console()
+    _load_cli_env(env_file, config_path=config_path, console=console)
     try:
-        cfg = load_gateway_config(config_path)
+        cfg = load_gateway_config(config_path, auto_load_env=False)
     except Exception as exc:
         console.print(
             Panel(
@@ -546,6 +586,7 @@ def configs(
 ) -> None:
     """List all YAML configs in a directory and show VALID/INVALID status."""
     console = _make_console()
+    load_default_env_files(override=False)
     if not config_dir.exists() or not config_dir.is_dir():
         console.print(f"[bold red]Config directory not found:[/bold red] {config_dir}")
         raise typer.Exit(code=1)
@@ -572,7 +613,7 @@ def configs(
 
     for file_path in yaml_files:
         try:
-            cfg = load_gateway_config(file_path)
+            cfg = load_gateway_config(file_path, auto_load_env=False)
         except Exception as exc:
             first_line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
             table.add_row(

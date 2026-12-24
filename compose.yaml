@@ -10,10 +10,15 @@ services:
     volumes:
       - ./configs:/app/configs:ro
       - ./runtime:/app/runtime
+    env_file:
+      - path: .env
+        required: false
     environment:
       LLMGATEWAY_CONFIG: ${LLMGATEWAY_CONFIG:-configs/gateway_local_mock.yaml}
       DEEP_API_KEY: ${DEEP_API_KEY:-}
       QIWEN_API_KEY: ${QIWEN_API_KEY:-}
+      ORDERAGENT_GATEWAY_KEY: ${ORDERAGENT_GATEWAY_KEY:-}
+      LLM_GATEWAY_API_KEY: ${LLM_GATEWAY_API_KEY:-}
       LLMGATEWAY_ADMIN_KEY: ${LLMGATEWAY_ADMIN_KEY:-}
     command:
       - serve
