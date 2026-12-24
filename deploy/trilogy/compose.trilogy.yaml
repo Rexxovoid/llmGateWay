@@ -1,0 +1,151 @@
+# =============================================================================
+# Tri-Project One-Click Docker Compose Stack
+#   - llmgateway  (http://127.0.0.1:9000 -> internal http://llmgateway:9000)
+#   - orderagent  (http://127.0.0.1:8000 -> internal http://orderagent:8000)
+#   - agentstress (profile: "stress", runs presets against orderagent / llmgateway)
+#
+# Plain HTTP is used over the isolated Docker bridge network `trilogy-net`.
+# No local HTTPS certificates or reverse proxy setup required.
+#
+# Quickstart (from e:\llmGateWay):
+#   docker compose -f deploy/trilogy/compose.trilogy.yaml up --build -d
+#   docker compose -f deploy/trilogy/compose.trilogy.yaml --profile stress run --rm agentstress
+#   docker compose -f deploy/trilogy/compose.trilogy.yaml down
+#
+# Or use the Windows one-click helper:
+#   .\deploy\trilogy\trilogy.ps1 -Mode docker -Profile mock -Action up
+# =============================================================================
+
+name: trilogy
+
+services:
+  llmgateway:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: trilogy-llmgateway:local
+    container_name: trilogy-llmgateway
+    ports:
+      - "127.0.0.1:${LLMGATEWAY_PORT:-9000}:9000"
+    volumes:
+      - ../../configs:/app/configs:ro
+      - llmgateway_runtime:/app/runtime
+    environment:
+      LLMGATEWAY_CONFIG: ${LLMGATEWAY_CONFIG:-configs/gateway_tri_project_demo.yaml}
+      DEEP_API_KEY: ${DEEP_API_KEY:-}
+      QIWEN_API_KEY: ${QIWEN_API_KEY:-}
+      ORDERAGENT_GATEWAY_KEY: ${ORDERAGENT_GATEWAY_KEY:-gw-orderagent-demo}
+      LLM_GATEWAY_API_KEY: ${LLM_GATEWAY_API_KEY:-gw-orderagent-demo}
+      LLMGATEWAY_ADMIN_KEY: ${LLMGATEWAY_ADMIN_KEY:-}
+    command:
+      - serve
+      - --config
+      - ${LLMGATEWAY_CONFIG:-configs/gateway_tri_project_demo.yaml}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "9000"
+    networks:
+      - trilogy-net
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; resp = urllib.request.urlopen('http://127.0.0.1:9000/api/health', timeout=3); sys.exit(0 if 200 <= resp.status < 300 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  orderagent:
+    build:
+      context: ${ORDERAGENT_DIR:-../../../orderagent}
+      dockerfile: Dockerfile
+    image: trilogy-orderagent:local
+    container_name: trilogy-orderagent
+    depends_on:
+      llmgateway:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ORDERAGENT_PORT:-8000}:8000"
+    volumes:
+      - orderagent_runtime:/app/runtime
+    environment:
+      # Plain-HTTP internal routing to llmGateWay over trilogy-net
+      DEEP_BASE_URL: http://llmgateway:9000/v1
+      DEEP_API_KEY: ${ORDERAGENT_GATEWAY_KEY:-gw-orderagent-demo}
+      DEEP_MODEL: ${DEEP_MODEL:-deepseek-v4-flash}
+      # Optional RAGFlow remote knowledge base (blank URL = local JSON knowledge)
+      RAGFLOW_API_URL: ${RAGFLOW_API_URL:-}
+      RAGFLOW_API_KEY: ${RAGFLOW_API_KEY:-}
+      RAGFLOW_DATASET_NAME: ${RAGFLOW_DATASET_NAME:-售后规则知识库}
+      RAGFLOW_ASSISTANT_NAME: ${RAGFLOW_ASSISTANT_NAME:-售后助手}
+      RAGFLOW_QUALITY_THINKING: ${RAGFLOW_QUALITY_THINKING:-false}
+      RAGFLOW_EXPERIENCE_RERANK: ${RAGFLOW_EXPERIENCE_RERANK:-true}
+      # Optional Qwen judge passthrough
+      QIWEN_API_KEY: ${QIWEN_API_KEY:-}
+      QIWEN_BASE_URL: ${QIWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      QIANWEN: ${QIANWEN:-qwen3.8-flash}
+      # Optional Langfuse observability passthrough
+      LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-false}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
+      LANGFUSE_CONTENT_ENABLED: ${LANGFUSE_CONTENT_ENABLED:-false}
+      # Runtime evolution & retention settings
+      EVOLUTION_MIN_USERS: ${EVOLUTION_MIN_USERS:-2}
+      EVOLUTION_INTERVAL_SECONDS: ${EVOLUTION_INTERVAL_SECONDS:-300}
+      MEMORY_RETENTION_DAYS: ${MEMORY_RETENTION_DAYS:-180}
+    networks:
+      - trilogy-net
+    restart: unless-stopped
+    stop_grace_period: 15s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; resp = urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3); sys.exit(0 if resp.status == 200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  agentstress:
+    build:
+      context: ${AGENTSTRESS_DIR:-../../../fightProfile/agentStress}
+      dockerfile: Dockerfile
+    image: trilogy-agentstress:local
+    profiles:
+      - stress
+    depends_on:
+      llmgateway:
+        condition: service_healthy
+      orderagent:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    volumes:
+      - ../../runtime/trilogy/reports:/app/reports
+    environment:
+      LLM_GATEWAY_API_KEY: ${LLM_GATEWAY_API_KEY:-gw-orderagent-demo}
+      ORDERAGENT_URL: http://orderagent:8000
+      LLMGATEWAY_URL: http://llmgateway:9000
+    command:
+      - run
+      - presets/trilogy_docker_smoke.yaml
+      - --fail-on-slo
+      - --no-progress
+    networks:
+      - trilogy-net
+
+networks:
+  trilogy-net:
+    name: trilogy-net
+    driver: bridge
+
+volumes:
+  llmgateway_runtime:
+  orderagent_runtime:

@@ -1,0 +1,7 @@
+# Local tri-project secrets and runtime artifacts (never commit real API keys)
+.env.trilogy
+.env.trilogy.*
+!.env.trilogy.example
+reports/
+*.log
+*.pid
