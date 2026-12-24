@@ -172,11 +172,14 @@ uv run llmgateway serve --config configs/gateway_local_mock.yaml --no-cache --st
 1. 在环境变量中注入真实上游密钥与网关虚拟密钥（**切勿写入 Git**）：
 
 ```powershell
-$env:DEEPSEEK_API_KEY = "sk-your-deepseek-key"
-$env:QWEN_API_KEY = "sk-your-dashscope-key"
-$env:LLMGATEWAY_ORDERAGENT_KEY = "gw-orderagent-prod-secret"
+$env:DEEP_API_KEY = "sk-your-deepseek-key"
+$env:QIWEN_API_KEY = "sk-your-dashscope-key"
+$env:ORDERAGENT_GATEWAY_KEY = "gw-orderagent-prod-secret"
+$env:LLM_GATEWAY_API_KEY = "gw-agentstress-secret"
 $env:LLMGATEWAY_ADMIN_KEY = "gw-admin-secret"
 ```
+
+> 也可以复制根目录 `.env.example` 为 `.env` 填写上述变量；`llmgateway` 启动与校验时会自动加载项目根目录/当前目录的 `.env`（已有系统环境变量优先级更高），并支持通过 `--env-file <path>` 显式指定环境文件。
 
 2. 校验并启动生产模板：
 
@@ -186,7 +189,7 @@ uv run llmgateway serve --config configs/gateway_orderagent_deepseek.yaml
 ```
 
 3. 接入 `OrderAgent`（或任意 OpenAI / LangChain 应用）：
-   - 将 Base URL 指向 `http://<gateway-host>:9000/v1`（生产部署经 HTTPS 反代后直接配置 `DEEP_BASE_URL=https://<your-gateway-domain>/v1` 与 `DEEP_API_KEY=$env:LLMGATEWAY_ORDERAGENT_KEY`）；
+   - 将 Base URL 指向 `http://<gateway-host>:9000/v1`（本机或 Docker 内网可直接明文 HTTP 联调，生产部署经 HTTPS 反代后可配置 `DEEP_BASE_URL=https://<your-gateway-domain>/v1` 与 `DEEP_API_KEY=$env:ORDERAGENT_GATEWAY_KEY`）；
    - `OrderAgent` 无需修改任何业务代码即可透明享受主备切换、熔断容灾、语义缓存与成本归因。
 
 ### 5.3 控制面板、管理 API 与 Prometheus 监控

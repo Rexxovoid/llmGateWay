@@ -26,15 +26,34 @@ auth:
       daily_budget_usd: 500.0
       allowed_models: []
       is_admin: false
+    - key_id: orderagent-env
+      api_key_env: ORDERAGENT_GATEWAY_KEY
+      tenant: orderagent
+      rpm_limit: 6000
+      tpm_limit: 10000000
+      daily_budget_usd: 500.0
+      allowed_models: []
+      is_admin: false
+    - key_id: agentstress-client
+      api_key_env: LLM_GATEWAY_API_KEY
+      tenant: agentstress
+      rpm_limit: 6000
+      tpm_limit: 10000000
+      daily_budget_usd: 500.0
+      allowed_models: []
+      is_admin: false
 
 providers:
   - name: mock-primary
     kind: mock_echo
     enabled: true
-    default_model: deepseek-chat
+    default_model: deepseek-v4-flash
     model_map:
-      orderagent-default: deepseek-chat
+      orderagent-default: deepseek-v4-flash
+      deepseek-v4-flash: deepseek-v4-flash
       deepseek-chat: deepseek-chat
+      qwen3.8-flash: qwen3.8-flash
+      qwen-plus: qwen-plus
     priority: 1
     weight: 100
     timeout_seconds: 30.0
@@ -50,10 +69,13 @@ providers:
   - name: mock-backup
     kind: mock_echo
     enabled: true
-    default_model: deepseek-chat
+    default_model: deepseek-v4-flash
     model_map:
-      orderagent-default: deepseek-chat
+      orderagent-default: deepseek-v4-flash
+      deepseek-v4-flash: deepseek-v4-flash
       deepseek-chat: deepseek-chat
+      qwen3.8-flash: qwen3.8-flash
+      qwen-plus: qwen-plus
     priority: 2
     weight: 80
     timeout_seconds: 30.0
@@ -72,7 +94,13 @@ routing:
     orderagent-default:
       - mock-primary
       - mock-backup
+    deepseek-v4-flash:
+      - mock-primary
+      - mock-backup
     deepseek-chat:
+      - mock-primary
+      - mock-backup
+    qwen3.8-flash:
       - mock-primary
       - mock-backup
   max_attempts: 2

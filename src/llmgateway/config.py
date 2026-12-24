@@ -3,12 +3,22 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from llmgateway.models import ProviderKind, RoutingStrategy
+
+_ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
+_DOUBLE_QUOTE_ESCAPES: dict[str, str] = {
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    '"': '"',
+    "\\": "\\",
+}
 
 
 class ServerConfig(BaseModel):
@@ -195,9 +205,151 @@ class GatewayConfig(BaseModel):
         return self
 
 
-def load_gateway_config(path: str | Path) -> GatewayConfig:
+def _parse_env_value(raw_value: str) -> str:
+    """Parse a single .env value supporting single/double quotes and inline comments."""
+    val = raw_value.strip()
+    if not val:
+        return ""
+    if val.startswith('"'):
+        chars: list[str] = []
+        idx = 1
+        length = len(val)
+        while idx < length:
+            ch = val[idx]
+            if ch == "\\" and idx + 1 < length:
+                nxt = val[idx + 1]
+                if nxt in _DOUBLE_QUOTE_ESCAPES:
+                    chars.append(_DOUBLE_QUOTE_ESCAPES[nxt])
+                else:
+                    chars.append("\\")
+                    chars.append(nxt)
+                idx += 2
+                continue
+            if ch == '"':
+                return "".join(chars)
+            chars.append(ch)
+            idx += 1
+        return "".join(chars)
+    if val.startswith("'"):
+        end = val.find("'", 1)
+        if end != -1:
+            return val[1:end]
+        return val[1:]
+    if val.startswith("#"):
+        return ""
+    return re.split(r"\s+#", val, maxsplit=1)[0].rstrip()
+
+
+def parse_env_file(path: str | Path) -> dict[str, str]:
+    """Parse a .env file into a key-value dict without mutating os.environ.
+
+    Supports UTF-8-SIG BOM, blank lines, '#' comments, optional 'export ' prefix,
+    and single/double quoted values with zero external dependencies.
+    """
+    env_path = Path(path)
+    text = env_path.read_text(encoding="utf-8-sig")
+    parsed: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("export") and len(stripped) > 6 and stripped[6].isspace():
+            stripped = stripped[6:].lstrip()
+        if "=" not in stripped:
+            continue
+        raw_key, raw_value = stripped.split("=", 1)
+        key = raw_key.strip()
+        if not key or not _ENV_KEY_RE.fullmatch(key):
+            continue
+        parsed[key] = _parse_env_value(raw_value)
+    return parsed
+
+
+def load_env_file(
+    path: str | Path = ".env",
+    *,
+    override: bool = False,
+    missing_ok: bool = True,
+) -> dict[str, str]:
+    """Load key=value pairs from a .env file into os.environ.
+
+    When override=False (default), existing process environment variables always take precedence.
+    Returns a dict containing only the keys that were written to os.environ.
+    """
+    env_path = Path(path)
+    if not env_path.is_file():
+        if missing_ok:
+            return {}
+        raise FileNotFoundError(f"Environment file not found: {env_path}")
+    parsed = parse_env_file(env_path)
+    applied: dict[str, str] = {}
+    for key, value in parsed.items():
+        if override or key not in os.environ:
+            os.environ[key] = value
+            applied[key] = value
+    return applied
+
+
+def discover_default_env_files(
+    *,
+    config_path: str | Path | None = None,
+    cwd: Path | None = None,
+) -> list[Path]:
+    """Locate existing default .env files from CWD and project root in priority order."""
+    candidates: list[Path] = []
+    base_cwd = cwd if cwd is not None else Path.cwd()
+    candidates.append(base_cwd / ".env")
+
+    if config_path is not None:
+        cfg_parent = Path(config_path).resolve().parent
+        candidates.append(cfg_parent / ".env")
+        candidates.append(cfg_parent.parent / ".env")
+
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / "pyproject.toml").is_file():
+        candidates.append(repo_root / ".env")
+
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if candidate.is_file():
+            found.append(resolved)
+    return found
+
+
+def load_default_env_files(
+    *,
+    config_path: str | Path | None = None,
+    cwd: Path | None = None,
+    override: bool = False,
+) -> list[Path]:
+    """Auto-load default .env files from CWD/project root without overriding process env vars."""
+    loaded_files: list[Path] = []
+    for env_path in discover_default_env_files(config_path=config_path, cwd=cwd):
+        load_env_file(env_path, override=override, missing_ok=True)
+        loaded_files.append(env_path)
+    return loaded_files
+
+
+def load_gateway_config(
+    path: str | Path,
+    *,
+    env_file: str | Path | None = None,
+    auto_load_env: bool = True,
+) -> GatewayConfig:
     """Load and validate a YAML or JSON gateway config file."""
     p = Path(path)
+    if env_file is not None:
+        load_env_file(env_file, override=False, missing_ok=False)
+    elif auto_load_env:
+        load_default_env_files(config_path=p, override=False)
     raw = yaml.safe_load(p.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError(f"Invalid gateway config {p}: expected mapping at root")

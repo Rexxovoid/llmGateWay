@@ -26,7 +26,9 @@ providers:
     default_model: deepseek-chat
     model_map:
       orderagent-default: deepseek-chat
+      deepseek-v4-flash: deepseek-v4-flash
       deepseek-chat: deepseek-chat
+      qwen3.8-flash: qwen3.8-flash
     priority: 1
     weight: 100
     timeout_seconds: 15.0
@@ -45,7 +47,9 @@ providers:
     default_model: deepseek-chat
     model_map:
       orderagent-default: deepseek-chat
+      deepseek-v4-flash: deepseek-v4-flash
       deepseek-chat: deepseek-chat
+      qwen3.8-flash: qwen3.8-flash
     priority: 2
     weight: 100
     timeout_seconds: 15.0
@@ -64,7 +68,13 @@ routing:
     orderagent-default:
       - mock-unstable-primary
       - mock-healthy-backup
+    deepseek-v4-flash:
+      - mock-unstable-primary
+      - mock-healthy-backup
     deepseek-chat:
+      - mock-unstable-primary
+      - mock-healthy-backup
+    qwen3.8-flash:
       - mock-unstable-primary
       - mock-healthy-backup
   max_attempts: 3

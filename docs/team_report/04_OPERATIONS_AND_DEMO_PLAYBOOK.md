@@ -47,9 +47,10 @@ uv run agentstress run presets/llm_gateway_stream.yaml --fail-on-slo
 
 ### 步骤 1：在 PowerShell 注入环境变量并启动生产配置 `llmGateWay`
 ```powershell
-$env:DEEPSEEK_API_KEY = "<your-deepseek-api-key>"
-$env:QWEN_API_KEY = "<your-dashscope-qwen-api-key>"
-$env:LLMGATEWAY_ORDERAGENT_KEY = "gw-orderagent-prod"
+$env:DEEP_API_KEY = "<your-deepseek-api-key>"
+$env:QIWEN_API_KEY = "<your-dashscope-qwen-api-key>"
+$env:ORDERAGENT_GATEWAY_KEY = "gw-orderagent-prod"
+$env:LLM_GATEWAY_API_KEY = "gw-agentstress-prod"
 $env:LLMGATEWAY_ADMIN_KEY = "gw-admin-secret"
 
 cd e:\llmGateWay
@@ -57,7 +58,7 @@ uv run llmgateway validate configs/gateway_orderagent_deepseek.yaml
 uv run llmgateway serve --config configs/gateway_orderagent_deepseek.yaml --port 9000
 ```
 
-> 提示：若需使用自定义模型名（如 `deepseek-v4-flash` / `qwen3.8-flash`），只需调整 `configs/gateway_orderagent_deepseek.yaml` 中对应 Provider 的 `default_model` 与 `model_map`。
+> 提示：也可将上述变量写入本机未追踪的 `.env`（参考 `.env.example`），CLI 会自动加载且保留已有进程环境变量优先级，或通过 `--env-file` 指定文件。`configs/gateway_orderagent_deepseek.yaml` 已原生支持 `deepseek-v4-flash` / `qwen3.8-flash` 以及历史模型名 `orderagent-default` / `deepseek-chat` / `deepseek-reasoner` / `qwen-plus`。
 
 ### 步骤 2：将 `OrderAgent` 接入 `llmGateWay`
 - **生产部署（HTTPS 反代后）**：直接在 `OrderAgent` 的 `.env` 中配置：
